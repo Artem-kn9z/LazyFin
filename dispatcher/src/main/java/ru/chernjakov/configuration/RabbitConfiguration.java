@@ -11,7 +11,7 @@ import static ru.chernjakov.model.RabbitQueue.*;
 @Configuration
 public class RabbitConfiguration {
     @Bean
-    public MessageConverter jsonMEssageConverter() {
+    public MessageConverter jsonMessageConverter() {
         return new Jackson2JsonMessageConverter();
     }
 
