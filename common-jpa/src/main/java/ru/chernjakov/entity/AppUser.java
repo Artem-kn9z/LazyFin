@@ -1,10 +1,10 @@
 package ru.chernjakov.entity;
 
+import javax.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import ru.chernjakov.entity.enums.UserState;
 
-import javax.persistence.*;
 import java.time.LocalDateTime;
 
 @Setter

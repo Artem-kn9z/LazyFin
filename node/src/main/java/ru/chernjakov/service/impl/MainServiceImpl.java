@@ -1,32 +1,42 @@
 package ru.chernjakov.service.impl;
 
 import lombok.extern.log4j.Log4j;
+import org.json.JSONException;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
+import ru.chernjakov.entity.AppDocument;
 import ru.chernjakov.entity.AppUser;
 import ru.chernjakov.entity.RawData;
+import ru.chernjakov.exceptions.UploadFileException;
 import ru.chernjakov.repository.AppUserRepository;
 import ru.chernjakov.repository.RawDataRepository;
+import ru.chernjakov.service.FileService;
 import ru.chernjakov.service.MainService;
 import ru.chernjakov.service.ProducerService;
+import ru.chernjakov.service.enums.ServiceCommand;
 
 import static ru.chernjakov.entity.enums.UserState.BASIC_STATE;
 import static ru.chernjakov.entity.enums.UserState.WAIT_FOR_EMAIL_STATE;
-import static ru.chernjakov.service.enums.ServiceCommands.*;
+import static ru.chernjakov.service.enums.ServiceCommand.*;
 
-@Service
 @Log4j
+@Service
 public class MainServiceImpl implements MainService {
     private final ProducerService producerService;
     private final RawDataRepository rawDataRepository;
     private final AppUserRepository appUserRepository;
+    private final FileService fileService;
 
-    public MainServiceImpl(ProducerService producerService, RawDataRepository rawDataRepository, AppUserRepository appUserRepository) {
+    public MainServiceImpl(ProducerService producerService,
+                           RawDataRepository rawDataRepository,
+                           AppUserRepository appUserRepository,
+                           FileService fileService) {
         this.producerService = producerService;
         this.rawDataRepository = rawDataRepository;
         this.appUserRepository = appUserRepository;
+        this.fileService = fileService;
     }
 
     @Override
@@ -37,10 +47,14 @@ public class MainServiceImpl implements MainService {
         var text = update.getMessage().getText();
         var output = "";
 
-        if (CANCEL.equals(text)) {
-            output = cancelProcces(appUser);
+        var serviceCommand = ServiceCommand.fromValue(text);
+
+        log.debug(serviceCommand);
+        if (CANCEL.equals(serviceCommand)) {
+            output = cancelProcess(appUser);
         } else if (BASIC_STATE.equals(userState)) {
             output = processServiceCommand(appUser,text);
+            log.debug("You're cool man!");
         } else if (WAIT_FOR_EMAIL_STATE.equals(userState)) {
             //TODO добавить обработку емейла
         } else {
@@ -54,6 +68,13 @@ public class MainServiceImpl implements MainService {
 
     @Override
     public void processDocMessage(Update update) {
+
+        if (update.getMessage().getDocument() == null) {
+            log.warn("Получено сообщение без документа");
+            sendAnswer("Пожалуйста, отправьте файл в виде документа.", update.getMessage().getChatId());
+            return;
+        }
+        log.debug(update.getMessage().toString());
         saveRowData(update);
         var appUser = findOrSaveAppUser(update);
         var chatId = update.getMessage().getChatId();
@@ -61,19 +82,32 @@ public class MainServiceImpl implements MainService {
             return;
         }
 
-        //TODO add save doc logic
-        var answer = "Документ успешно загружен! Ссылка для скачивания: http://test.ru/get_doc/777";
-        sendAnswer(answer, chatId);
+        try {
+            AppDocument doc = fileService.processDoc(update.getMessage());
+            //TODO Добавить генерацию ссылки для скачивания документа
+            var answer = "Документ успешно загружен! "
+                            + "Ссылка для скачивания http://test.ru/get_doc/777";
+            sendAnswer(answer, chatId);
+        } catch (UploadFileException ex) {
+            log.error(ex);
+            String error = "К сожалению, загрузка файла не удалась. Повторите попытку позже.";
+            sendAnswer(error, chatId);
+        } catch (JSONException e) {
+            log.error("Ошибка при обработке JSON", e);
+            String error = "Произошла ошибка при обработке документа. Попробуйте позже.";
+            sendAnswer(error, chatId);
+//            throw new RuntimeException(e);
+        }
     }
 
     private boolean isNotAllowToSendContent(Long chatId, AppUser appUser) {
         var userState = appUser.getState();
         if(!appUser.getIsActive()){
-            var error = "Зарегистрируйтесь или активируйте свою учетную запись для загрузки контентаю";
+            var error = "Зарегистрируйтесь или активируйте свою учетную запись для загрузки контента.";
             sendAnswer(error, chatId);
             return true;
         } else if (!BASIC_STATE.equals(userState)) {
-            var error = "Отмените текущую команду с помощью /cancel для отправки файловюъ.";
+            var error = "Отмените текущую команду с помощью /cancel для отправки файлов.";
             sendAnswer(error, chatId);
             return true;
         }
@@ -102,12 +136,13 @@ public class MainServiceImpl implements MainService {
     }
 
     private String processServiceCommand(AppUser appUser, String cmd) {
-        if(REGISTRATION.equals(cmd)) {
+        var serviceCommand = ServiceCommand.fromValue(cmd);
+        if(REGISTRATION.equals(serviceCommand)) {
             //TODO добавить регистрацию
             return "Временно недоступно.";
-        } else if(HELP.equals(cmd)) {
+        } else if(HELP.equals(serviceCommand)) {
             return help();
-        } else if (START.equals(cmd)) {
+        } else if (START.equals(serviceCommand)) {
             return "Приветствую! Чтобы посмотреть список доступных команд введите /help";
         } else {
             return "Неизвестная команда! Чтобы посмотреть список доступных команд введите /help";
@@ -120,7 +155,7 @@ public class MainServiceImpl implements MainService {
                 "/registration - регистрация пользователя;";
     }
 
-    private String cancelProcces(AppUser appUser) {
+    private String cancelProcess(AppUser appUser) {
         appUser.setState(BASIC_STATE);
         appUserRepository.save(appUser);
         return "Команда отменена!";

@@ -2,11 +2,11 @@ package ru.chernjakov.entity;
 
 import com.vladmihalcea.hibernate.type.json.JsonBinaryType;
 import lombok.*;
+import javax.persistence.*;
 import org.hibernate.annotations.Type;
 import org.hibernate.annotations.TypeDef;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
-import javax.persistence.*;
 
 @Setter
 @Getter

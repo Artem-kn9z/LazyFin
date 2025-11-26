@@ -28,8 +28,13 @@ public class ConsumerServiceImpl implements ConsumerService {
     @Override
     @RabbitListener(queues = DOC_MESSAGE_UPDATE)
     public void consumeDocMessageUpdates(Update update) {
-        log.debug("NODE: Doc message is received");
-        mainService.processDocMessage(update);
+        try {
+            log.debug("NODE: Doc message is received");
+            mainService.processDocMessage(update);
+        } catch (Exception e) {
+            log.error("Ошибка при обработке сообщения", e);
+            // можно отправить сообщение об ошибке пользователю или в лог
+        }
     }
 
     @Override
