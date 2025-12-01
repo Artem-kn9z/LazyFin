@@ -7,6 +7,7 @@ import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
 import ru.chernjakov.entity.AppDocument;
+import ru.chernjakov.entity.AppPhoto;
 import ru.chernjakov.entity.AppUser;
 import ru.chernjakov.entity.RawData;
 import ru.chernjakov.exceptions.UploadFileException;
@@ -123,9 +124,22 @@ public class MainServiceImpl implements MainService {
             return;
         }
 
-        //TODO add save photo logic
+        try {
+            AppPhoto photo = fileService.processPhoto(update.getMessage());
+            //TODO add generation link for download
+
         var answer = "Фото успешно загружено! Ссылка для скачивания: http://test.ru/get_photo/777";
         sendAnswer(answer, chatId);
+        } catch (UploadFileException ex) {
+            log.error(ex);
+            String error = "К сожалению, загрузка файла не удалась. Повторите попытку позже.";
+            sendAnswer(error, chatId);
+        } catch (JSONException e) {
+            log.error("Ошибка при обработке JSON", e);
+            String error = "Произошла ошибка при обработке документа. Попробуйте позже.";
+            sendAnswer(error, chatId);
+        }
+
     }
 
     private void sendAnswer(String output, Long chatId) {

@@ -9,10 +9,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.telegram.telegrambots.meta.api.objects.Document;
 import org.telegram.telegrambots.meta.api.objects.Message;
+import org.telegram.telegrambots.meta.api.objects.PhotoSize;
 import ru.chernjakov.entity.AppDocument;
+import ru.chernjakov.entity.AppPhoto;
 import ru.chernjakov.entity.BinaryContent;
 import ru.chernjakov.exceptions.UploadFileException;
 import ru.chernjakov.repository.AppDocumentRepository;
+import ru.chernjakov.repository.AppPhotoRepository;
 import ru.chernjakov.repository.BinaryContentRepository;
 import ru.chernjakov.service.FileService;
 
@@ -31,37 +34,63 @@ public class FileServiceImpl implements FileService {
     @Value("${service.file_storage.uri}")
     private String fileStorageUri;
     private final AppDocumentRepository appDocumentRepository;
+    private final AppPhotoRepository appPhotoRepository;
     private final BinaryContentRepository binaryContentRepository;
 
     public FileServiceImpl(AppDocumentRepository appDocumentRepository,
+                           AppPhotoRepository appPhotoRepository,
                            BinaryContentRepository binaryContentRepository) {
         this.appDocumentRepository = appDocumentRepository;
+        this.appPhotoRepository = appPhotoRepository;
         this.binaryContentRepository = binaryContentRepository;
     }
 
     @Override
     public AppDocument processDoc(Message telegramMessage) throws JSONException {
-        String fileId = telegramMessage.getDocument().getFileId();
-        log.debug("fileId" + fileId);
+        Document telegramDocument = telegramMessage.getDocument();
+        String fileId = telegramDocument.getFileId();
         ResponseEntity<String> response = getFilePath(fileId);
         if(response.getStatusCode() == HttpStatus.OK) {
-            JSONObject jsonpObject = new JSONObject(response.getBody());
-            String filePath = String.valueOf(jsonpObject
-                    .getJSONObject("result")
-                    .getString("file_path"));
-            log.debug("Получен filePath: " + filePath);
-            byte[] fileInByte = downloadFile(filePath);
-            BinaryContent transientBinaryContent = BinaryContent.builder()
-                    .fileAsArrayOfBytes(fileInByte)
-                    .build();
-            BinaryContent persistentBinaryContent = binaryContentRepository.save(transientBinaryContent);
-            Document telegramDoc = telegramMessage.getDocument();
-            AppDocument transientAppDocument = buildTransientAppDoc(telegramDoc, persistentBinaryContent);
+            BinaryContent persistentBinaryContent = getPersistentBinaryContent(response);
+            AppDocument transientAppDocument = buildTransientAppDoc(telegramDocument, persistentBinaryContent);
             return appDocumentRepository.save(transientAppDocument);
         } else {
             throw new UploadFileException("Bad response from telegram service: " + response);
         }
     }
+
+    @Override
+    public AppPhoto processPhoto(Message telegramMessage) throws JSONException {
+        //TODO пока обработка только одного фото в сообщении
+        PhotoSize telegramPhoto = telegramMessage.getPhoto().get(0);
+        String fileId = telegramPhoto.getFileId();
+        ResponseEntity<String> response = getFilePath(fileId);
+        if(response.getStatusCode() == HttpStatus.OK) {
+            BinaryContent persistentBinaryContent = getPersistentBinaryContent(response);
+            AppPhoto transientAppPhoto = buildTransientAppPhoto(telegramPhoto, persistentBinaryContent);
+            return appPhotoRepository.save(transientAppPhoto);
+        } else {
+            throw new UploadFileException("Bad response from telegram service: " + response);
+        }
+    }
+
+
+    private BinaryContent getPersistentBinaryContent(ResponseEntity<String> response) throws JSONException {
+         String filePath = getFilePath(response);
+        byte[] fileInByte = downloadFile(filePath);
+        BinaryContent transientBinaryContent = BinaryContent.builder()
+                .fileAsArrayOfBytes(fileInByte)
+                .build();
+        return binaryContentRepository.save(transientBinaryContent);
+    }
+
+    private static String getFilePath(ResponseEntity<String> response) throws JSONException {
+        JSONObject jsonpObject = new JSONObject(response.getBody());
+        return String.valueOf(jsonpObject
+                .getJSONObject("result")
+                .getString("file_path"));
+    }
+
 
     private AppDocument buildTransientAppDoc(Document telegramDoc, BinaryContent persistentBinaryContent) {
         return AppDocument.builder()
@@ -70,6 +99,14 @@ public class FileServiceImpl implements FileService {
                 .binaryContent(persistentBinaryContent)
                 .mimeType(telegramDoc.getMimeType())
                 .fileSize(telegramDoc.getFileSize())
+                .build();
+    }
+
+    private AppPhoto buildTransientAppPhoto(PhotoSize telegramPhoto, BinaryContent persistentBinaryContent) {
+        return AppPhoto.builder()
+                .telegramFieldId(telegramPhoto.getFileId())
+                .binaryContent(persistentBinaryContent)
+                .fileSize(telegramPhoto.getFileSize())
                 .build();
     }
 
