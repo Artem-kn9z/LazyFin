@@ -18,6 +18,8 @@ import ru.chernjakov.repository.AppDocumentRepository;
 import ru.chernjakov.repository.AppPhotoRepository;
 import ru.chernjakov.repository.BinaryContentRepository;
 import ru.chernjakov.service.FileService;
+import ru.chernjakov.service.enums.LinkType;
+import ru.chernjakov.utils.CryptoTool;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,16 +35,21 @@ public class FileServiceImpl implements FileService {
     private String fileInfoUri;
     @Value("${service.file_storage.uri}")
     private String fileStorageUri;
+    @Value("${link.address}")
+    private String linkAddress;
     private final AppDocumentRepository appDocumentRepository;
     private final AppPhotoRepository appPhotoRepository;
     private final BinaryContentRepository binaryContentRepository;
+    private final CryptoTool cryptoTool;
 
     public FileServiceImpl(AppDocumentRepository appDocumentRepository,
                            AppPhotoRepository appPhotoRepository,
-                           BinaryContentRepository binaryContentRepository) {
+                           BinaryContentRepository binaryContentRepository,
+                           CryptoTool cryptoTool) {
         this.appDocumentRepository = appDocumentRepository;
         this.appPhotoRepository = appPhotoRepository;
         this.binaryContentRepository = binaryContentRepository;
+        this.cryptoTool = cryptoTool;
     }
 
     @Override
@@ -61,8 +68,9 @@ public class FileServiceImpl implements FileService {
 
     @Override
     public AppPhoto processPhoto(Message telegramMessage) throws JSONException {
-        //TODO пока обработка только одного фото в сообщении
-        PhotoSize telegramPhoto = telegramMessage.getPhoto().get(0);
+        var photoSizeCount = telegramMessage.getPhoto().size();
+        var photoIndex = photoSizeCount > 1 ? telegramMessage.getPhoto().size() - 1 : 0;
+        PhotoSize telegramPhoto = telegramMessage.getPhoto().get(photoIndex);
         String fileId = telegramPhoto.getFileId();
         ResponseEntity<String> response = getFilePath(fileId);
         if(response.getStatusCode() == HttpStatus.OK) {
@@ -73,7 +81,6 @@ public class FileServiceImpl implements FileService {
             throw new UploadFileException("Bad response from telegram service: " + response);
         }
     }
-
 
     private BinaryContent getPersistentBinaryContent(ResponseEntity<String> response) throws JSONException {
          String filePath = getFilePath(response);
@@ -142,5 +149,11 @@ public class FileServiceImpl implements FileService {
                 token,
                 fileId
         );
+    }
+
+    @Override
+    public String generateLink(Long docId, LinkType linkType) {
+        var hash = cryptoTool.hashOf(docId);
+        return "http://" + linkAddress + "/" + linkType + "?id=" + hash;
     }
 }

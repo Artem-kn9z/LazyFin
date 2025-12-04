@@ -16,6 +16,7 @@ import ru.chernjakov.repository.RawDataRepository;
 import ru.chernjakov.service.FileService;
 import ru.chernjakov.service.MainService;
 import ru.chernjakov.service.ProducerService;
+import ru.chernjakov.service.enums.LinkType;
 import ru.chernjakov.service.enums.ServiceCommand;
 
 import static ru.chernjakov.entity.enums.UserState.BASIC_STATE;
@@ -79,15 +80,16 @@ public class MainServiceImpl implements MainService {
         saveRowData(update);
         var appUser = findOrSaveAppUser(update);
         var chatId = update.getMessage().getChatId();
+
         if(isNotAllowToSendContent(chatId,appUser)){
             return;
         }
 
         try {
             AppDocument doc = fileService.processDoc(update.getMessage());
-            //TODO Добавить генерацию ссылки для скачивания документа
+            String link = fileService.generateLink(doc.getId(), LinkType.GET_DOC);
             var answer = "Документ успешно загружен! "
-                            + "Ссылка для скачивания http://test.ru/get_doc/777";
+                            + "Ссылка для скачивания: " + link;
             sendAnswer(answer, chatId);
         } catch (UploadFileException ex) {
             log.error(ex);
@@ -126,10 +128,9 @@ public class MainServiceImpl implements MainService {
 
         try {
             AppPhoto photo = fileService.processPhoto(update.getMessage());
-            //TODO add generation link for download
-
-        var answer = "Фото успешно загружено! Ссылка для скачивания: http://test.ru/get_photo/777";
-        sendAnswer(answer, chatId);
+            String link = fileService.generateLink(photo.getId(), LinkType.GET_PHOTO);
+            var answer = "Фото успешно загружено! Ссылка для скачивания: " + link;
+            sendAnswer(answer, chatId);
         } catch (UploadFileException ex) {
             log.error(ex);
             String error = "К сожалению, загрузка файла не удалась. Повторите попытку позже.";

@@ -1,4 +1,4 @@
-package ru.chernjakov.service.controller;
+package ru.chernjakov.controller;
 
 import lombok.extern.log4j.Log4j;
 import org.springframework.http.MediaType;

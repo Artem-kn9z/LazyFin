@@ -10,6 +10,7 @@ import ru.chernjakov.entity.BinaryContent;
 import ru.chernjakov.repository.AppDocumentRepository;
 import ru.chernjakov.repository.AppPhotoRepository;
 import ru.chernjakov.service.FileService;
+import ru.chernjakov.utils.CryptoTool;
 
 import java.io.File;
 import java.io.IOException;
@@ -19,23 +20,33 @@ import java.io.IOException;
 public class FileServiceImpl implements FileService {
     private final AppDocumentRepository appDocumentRepo;
     private final AppPhotoRepository appPhotoRepo;
+    private final CryptoTool cryptoTool;
+    
 
-    public FileServiceImpl(AppDocumentRepository appDocumentRepo, AppPhotoRepository appPhotoRepo) {
+    public FileServiceImpl(AppDocumentRepository appDocumentRepo,
+                           AppPhotoRepository appPhotoRepo,
+                           CryptoTool cryptoTool) {
         this.appDocumentRepo = appDocumentRepo;
         this.appPhotoRepo = appPhotoRepo;
+        this.cryptoTool = cryptoTool;
     }
 
     @Override
-    public AppDocument getDocument(String docId) {
-        //TODO добавить дешифрование хеш-строки
-        var id = Long.parseLong(docId);
+    public AppDocument getDocument(String hash) {
+        var id = cryptoTool.idOf(hash);
+        if (id == null) {
+            return null;
+        }
         return appDocumentRepo.findById(id).orElse(null);
     }
 
     @Override
-    public AppPhoto getPhoto(String photoId) {
-        //TODO добавить дешифрование хеш-строки
-        var id = Long.parseLong(photoId);
+    public AppPhoto getPhoto(String hash) {
+        var id = cryptoTool.idOf(hash);
+        if (id == null) {
+            return null;
+        }
+        log.debug("Id = " + id);
         return appPhotoRepo.findById(id).orElse(null);
     }
 
