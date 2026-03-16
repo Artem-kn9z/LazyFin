@@ -11,7 +11,7 @@ target/
 *.iws
 *.iml
 *.ipr
-application.properties
+.application.properties
 
 ### Eclipse ###
 .apt_generated

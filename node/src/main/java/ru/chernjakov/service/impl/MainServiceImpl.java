@@ -13,6 +13,7 @@ import ru.chernjakov.entity.RawData;
 import ru.chernjakov.exceptions.UploadFileException;
 import ru.chernjakov.repository.AppUserRepository;
 import ru.chernjakov.repository.RawDataRepository;
+import ru.chernjakov.service.AppUserService;
 import ru.chernjakov.service.FileService;
 import ru.chernjakov.service.MainService;
 import ru.chernjakov.service.ProducerService;
@@ -26,18 +27,21 @@ import static ru.chernjakov.service.enums.ServiceCommand.*;
 @Log4j
 @Service
 public class MainServiceImpl implements MainService {
-    private final ProducerService producerService;
     private final RawDataRepository rawDataRepository;
     private final AppUserRepository appUserRepository;
+    private final ProducerService producerService;
+    private final AppUserService appUserService;
     private final FileService fileService;
 
-    public MainServiceImpl(ProducerService producerService,
-                           RawDataRepository rawDataRepository,
+    public MainServiceImpl(RawDataRepository rawDataRepository,
                            AppUserRepository appUserRepository,
+                           ProducerService producerService,
+                           AppUserService appUserService,
                            FileService fileService) {
-        this.producerService = producerService;
         this.rawDataRepository = rawDataRepository;
         this.appUserRepository = appUserRepository;
+        this.producerService = producerService;
+        this.appUserService = appUserService;
         this.fileService = fileService;
     }
 
@@ -58,7 +62,7 @@ public class MainServiceImpl implements MainService {
             output = processServiceCommand(appUser,text);
             log.debug("You're cool man!");
         } else if (WAIT_FOR_EMAIL_STATE.equals(userState)) {
-            //TODO добавить обработку емейла
+            output = appUserService.setEmail(appUser, text);
         } else {
             log.error("Unknown user state: " + userState);
             output = "Неизвестная ошибка! Введите /cancel и попробуйте снова!";
@@ -153,8 +157,7 @@ public class MainServiceImpl implements MainService {
     private String processServiceCommand(AppUser appUser, String cmd) {
         var serviceCommand = ServiceCommand.fromValue(cmd);
         if(REGISTRATION.equals(serviceCommand)) {
-            //TODO добавить регистрацию
-            return "Временно недоступно.";
+            return appUserService.registerUser(appUser);
         } else if(HELP.equals(serviceCommand)) {
             return help();
         } else if (START.equals(serviceCommand)) {
@@ -165,9 +168,11 @@ public class MainServiceImpl implements MainService {
     }
 
     private String help() {
-        return "Список доступных комманд: \n" +
-                "/cancel - отмена выполнения текущей команды;\n" +
-                "/registration - регистрация пользователя;";
+        return """
+                Список доступных комманд:
+                /cancel - отмена выполнения текущей команды;
+                /registration - регистрация пользователя;
+                """;
     }
 
     private String cancelProcess(AppUser appUser) {
@@ -178,21 +183,20 @@ public class MainServiceImpl implements MainService {
 
     private AppUser findOrSaveAppUser(Update update){
         User telegramUser = update.getMessage().getFrom();
-        AppUser persistantAppUser = appUserRepository.findAppUserByTelegramUserId(telegramUser.getId());
-        if(persistantAppUser == null){
+        var optional = appUserRepository.findByTelegramUserId(telegramUser.getId());
+        if(optional.isEmpty()){
             AppUser transientAppUser = AppUser.builder()
                     .telegramUserId(telegramUser.getId())
                     .username(telegramUser.getUserName())
                     .firstName(telegramUser.getFirstName())
                     .lastName(telegramUser.getLastName())
-                    //TODO change the default value, after adding registration.
-                    .isActive(true)
+                    .isActive(false)
                     .state(BASIC_STATE)
                     .build();
 
             return appUserRepository.save(transientAppUser);
         }
-        return persistantAppUser;
+        return optional.get();
     }
 
     private void saveRowData(Update update) {
