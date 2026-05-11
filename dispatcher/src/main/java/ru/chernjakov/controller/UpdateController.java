@@ -4,8 +4,13 @@ import lombok.extern.log4j.Log4j;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.KeyboardRow;
 import ru.chernjakov.service.UpdateProducer;
 import ru.chernjakov.utils.MessageUtils;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static ru.chernjakov.model.RabbitQueue.*;
 
@@ -65,7 +70,28 @@ public class UpdateController {
     }
 
     public void setView(SendMessage sendMessage) {
-        telegramBot.sendAnswerMessage(sendMessage);
+        SendMessage message = new SendMessage();
+        message.setChatId("407696242");
+        message.setText("Выберите пункт меню:");
+
+        ReplyKeyboardMarkup keyboardMarkup = new ReplyKeyboardMarkup();
+        List<KeyboardRow> keyboard = new ArrayList<>();
+
+        // Создаем ряд кнопок
+        KeyboardRow row1 = new KeyboardRow();
+        row1.add("Доход");
+        row1.add("Расход");
+        keyboard.add(row1);
+
+        KeyboardRow row2 = new KeyboardRow();
+        row2.add("Баланс");
+        keyboard.add(row2);
+
+        keyboardMarkup.setKeyboard(keyboard);
+        keyboardMarkup.setResizeKeyboard(true); // Кнопки компактные
+        message.setReplyMarkup(keyboardMarkup);
+
+        telegramBot.sendAnswerMessage(message);
     }
 
     private void proccesPhotoMessage(Update update) {
