@@ -10,15 +10,19 @@ import ru.chernjakov.entity.AppDocument;
 import ru.chernjakov.entity.AppPhoto;
 import ru.chernjakov.entity.AppUser;
 import ru.chernjakov.entity.RawData;
+import ru.chernjakov.entity.enums.OperationType;
 import ru.chernjakov.exceptions.UploadFileException;
 import ru.chernjakov.repository.AppUserRepository;
 import ru.chernjakov.repository.RawDataRepository;
 import ru.chernjakov.service.AppUserService;
 import ru.chernjakov.service.FileService;
+import ru.chernjakov.service.FinanceOperationService;
 import ru.chernjakov.service.MainService;
 import ru.chernjakov.service.ProducerService;
 import ru.chernjakov.service.enums.LinkType;
 import ru.chernjakov.service.enums.ServiceCommand;
+
+import java.math.BigDecimal;
 
 import static ru.chernjakov.entity.enums.UserState.BASIC_STATE;
 import static ru.chernjakov.entity.enums.UserState.WAIT_FOR_EMAIL_STATE;
@@ -32,17 +36,20 @@ public class MainServiceImpl implements MainService {
     private final ProducerService producerService;
     private final AppUserService appUserService;
     private final FileService fileService;
+    private final FinanceOperationService financeOperationService;
 
     public MainServiceImpl(RawDataRepository rawDataRepository,
                            AppUserRepository appUserRepository,
                            ProducerService producerService,
                            AppUserService appUserService,
-                           FileService fileService) {
+                           FileService fileService,
+                           FinanceOperationService financeOperationService) {
         this.rawDataRepository = rawDataRepository;
         this.appUserRepository = appUserRepository;
         this.producerService = producerService;
         this.appUserService = appUserService;
         this.fileService = fileService;
+        this.financeOperationService = financeOperationService;
     }
 
     @Override
@@ -155,6 +162,11 @@ public class MainServiceImpl implements MainService {
     }
 
     private String processServiceCommand(AppUser appUser, String cmd) {
+        var financeReply = tryProcessFinanceShortcuts(appUser, cmd);
+        if (financeReply != null) {
+            return financeReply;
+        }
+
         var serviceCommand = ServiceCommand.fromValue(cmd);
         if(REGISTRATION.equals(serviceCommand)) {
             return appUserService.registerUser(appUser);
@@ -167,11 +179,58 @@ public class MainServiceImpl implements MainService {
         }
     }
 
+    /**
+     * Same business rules as REST ({@code FinanceOperationService} from common-jpa).
+     * Keyboard labels match dispatcher {@code UpdateController} (Доход / Расход / Баланс).
+     */
+    private String tryProcessFinanceShortcuts(AppUser appUser, String text) {
+        if (text == null) {
+            return null;
+        }
+        var trimmed = text.trim();
+        if ("Баланс".equals(trimmed)) {
+            var balance = financeOperationService.getBalance(appUser.getId());
+            return "Баланс: " + balance.toPlainString();
+        }
+        var parts = trimmed.split("\\s+", 3);
+        if (parts.length >= 2 && "Доход".equals(parts[0])) {
+            try {
+                var amount = new BigDecimal(parts[1].replace(',', '.'));
+                var description = parts.length > 2 ? parts[2] : null;
+                if (financeOperationService.createOperation(
+                        appUser.getId(), OperationType.INCOME, amount, null, description) == null) {
+                    return "Не удалось сохранить операцию.";
+                }
+                return "Доход записан: " + amount.toPlainString();
+            } catch (NumberFormatException e) {
+                return "Не удалось разобрать сумму. Пример: Доход 250.50";
+            }
+        }
+        if (parts.length >= 2 && "Расход".equals(parts[0])) {
+            try {
+                var amount = new BigDecimal(parts[1].replace(',', '.'));
+                var description = parts.length > 2 ? parts[2] : null;
+                if (financeOperationService.createOperation(
+                        appUser.getId(), OperationType.EXPENSE, amount, null, description) == null) {
+                    return "Не удалось сохранить операцию.";
+                }
+                return "Расход записан: " + amount.toPlainString();
+            } catch (NumberFormatException e) {
+                return "Не удалось разобрать сумму. Пример: Расход 99.90 кофе";
+            }
+        }
+        if ("Доход".equals(trimmed) || "Расход".equals(trimmed)) {
+            return "Укажите сумму в одном сообщении, например: «Доход 150» или «Расход 100 продукты».";
+        }
+        return null;
+    }
+
     private String help() {
         return """
                 Список доступных комманд:
                 /cancel - отмена выполнения текущей команды;
                 /registration - регистрация пользователя;
+                Финансы: «Баланс», «Доход 100», «Расход 50 описание»;
                 """;
     }
 

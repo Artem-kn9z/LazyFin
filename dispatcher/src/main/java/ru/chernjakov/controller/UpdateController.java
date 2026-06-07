@@ -53,27 +53,21 @@ public class UpdateController {
             proccesPhotoMessage(update);
         } else {
             setUnsupportedMessageTypeView(update);
-            
+
         }
     }
 
     private void setUnsupportedMessageTypeView(Update update) {
-        var sendMessage = messageUtils.generateSendMessageWithText(update,
-                "Unsupported message type " + update.getMessage().getText());
+        var sendMessage = messageUtils.generateSendMessageWithText(update, "Unsupported message type " + update.getMessage().getText());
         setView(sendMessage);
     }
 
     private void setFileIsReceivedView(Update update) {
-        var sendMessage = messageUtils.generateSendMessageWithText(update,
-                "Файл получет! Обрабатывается...");
+        var sendMessage = messageUtils.generateSendMessageWithText(update, "Файл получет! Обрабатывается...");
         setView(sendMessage);
     }
 
     public void setView(SendMessage sendMessage) {
-        SendMessage message = new SendMessage();
-        message.setChatId("407696242");
-        message.setText("Выберите пункт меню:");
-
         ReplyKeyboardMarkup keyboardMarkup = new ReplyKeyboardMarkup();
         List<KeyboardRow> keyboard = new ArrayList<>();
 
@@ -89,9 +83,9 @@ public class UpdateController {
 
         keyboardMarkup.setKeyboard(keyboard);
         keyboardMarkup.setResizeKeyboard(true); // Кнопки компактные
-        message.setReplyMarkup(keyboardMarkup);
+        sendMessage.setReplyMarkup(keyboardMarkup);
 
-        telegramBot.sendAnswerMessage(message);
+        telegramBot.sendAnswerMessage(sendMessage);
     }
 
     private void proccesPhotoMessage(Update update) {

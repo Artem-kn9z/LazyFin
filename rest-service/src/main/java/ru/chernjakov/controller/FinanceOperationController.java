@@ -7,6 +7,13 @@ import ru.chernjakov.service.FinanceOperationService;
 
 import java.math.BigDecimal;
 
+/**
+ * Finance transactions API (rest-service default port 8220).
+ * <ul>
+ *   <li>{@code POST http://127.0.0.1:8220/finance/transactions}</li>
+ *   <li>{@code GET http://127.0.0.1:8220/finance/transactions?appUserId=1}</li>
+ * </ul>
+ */
 @RestController
 @RequestMapping("/finance/transactions")
 public class FinanceOperationController {

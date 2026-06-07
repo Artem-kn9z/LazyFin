@@ -47,4 +47,17 @@ public class FinanceOperationServiceImpl implements FinanceOperationService {
     public List<FinanceOperation> getUserOperations(Long appUserId) {
         return financeOperationRepository.findAllByAppUserIdOrderByCreatedAtDesc(appUserId);
     }
+
+    @Override
+    public BigDecimal getBalance(Long appUserId) {
+        BigDecimal balance = BigDecimal.ZERO;
+        for (FinanceOperation op : financeOperationRepository.findAllByAppUserIdOrderByCreatedAtDesc(appUserId)) {
+            if (op.getType() == OperationType.INCOME) {
+                balance = balance.add(op.getAmount());
+            } else {
+                balance = balance.subtract(op.getAmount());
+            }
+        }
+        return balance;
+    }
 }
