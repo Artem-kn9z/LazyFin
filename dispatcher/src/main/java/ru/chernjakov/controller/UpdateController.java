@@ -4,8 +4,9 @@ import lombok.extern.log4j.Log4j;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
-import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboardMarkup;
-import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.KeyboardRow;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardRow;
 import ru.chernjakov.service.UpdateProducer;
 import ru.chernjakov.utils.MessageUtils;
 
@@ -39,7 +40,7 @@ public class UpdateController {
         if (update.hasMessage()) {
             distributeMessagesByType(update);
         } else {
-            log.error("Unsupported message type is received: " + update.getMessage());
+            log.error("Unsupported message type is received");
         }
     }
 
@@ -53,36 +54,46 @@ public class UpdateController {
             proccesPhotoMessage(update);
         } else {
             setUnsupportedMessageTypeView(update);
-
         }
     }
 
     private void setUnsupportedMessageTypeView(Update update) {
-        var sendMessage = messageUtils.generateSendMessageWithText(update, "Unsupported message type " + update.getMessage().getText());
+        var sendMessage = messageUtils.generateSendMessageWithText(update,
+                "Unsupported message type");
         setView(sendMessage);
     }
 
     private void setFileIsReceivedView(Update update) {
-        var sendMessage = messageUtils.generateSendMessageWithText(update, "Файл получет! Обрабатывается...");
+        var sendMessage = messageUtils.generateSendMessageWithText(update,
+                "Файл получен! Обрабатывается...");
         setView(sendMessage);
     }
 
     public void setView(SendMessage sendMessage) {
-        ReplyKeyboardMarkup keyboardMarkup = new ReplyKeyboardMarkup();
-        List<KeyboardRow> keyboard = new ArrayList<>();
+        List<InlineKeyboardRow> keyboard = new ArrayList<>();
+        InlineKeyboardMarkup keyboardMarkup = InlineKeyboardMarkup.builder()
+                .keyboard(keyboard)
+                .build();
 
-        // Создаем ряд кнопок
-        KeyboardRow row1 = new KeyboardRow();
-        row1.add("Доход");
-        row1.add("Расход");
+        InlineKeyboardButton incomeButton = new InlineKeyboardButton("Доход");
+        incomeButton.setCallbackData("INCOME");
+
+        InlineKeyboardButton expenseButton = new InlineKeyboardButton("Расход");
+        expenseButton.setCallbackData("EXPENSE");
+
+        InlineKeyboardRow row1 = new InlineKeyboardRow();
+        row1.add(incomeButton);
+        row1.add(expenseButton);
         keyboard.add(row1);
 
-        KeyboardRow row2 = new KeyboardRow();
-        row2.add("Баланс");
+        InlineKeyboardButton balanceButton = new InlineKeyboardButton("Баланс");
+        balanceButton.setCallbackData("BALANCE");
+
+        InlineKeyboardRow row2 = new InlineKeyboardRow();
+        row2.add(balanceButton);
         keyboard.add(row2);
 
         keyboardMarkup.setKeyboard(keyboard);
-        keyboardMarkup.setResizeKeyboard(true); // Кнопки компактные
         sendMessage.setReplyMarkup(keyboardMarkup);
 
         telegramBot.sendAnswerMessage(sendMessage);

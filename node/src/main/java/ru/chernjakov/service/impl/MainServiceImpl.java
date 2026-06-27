@@ -82,7 +82,7 @@ public class MainServiceImpl implements MainService {
     @Override
     public void processDocMessage(Update update) {
 
-        if (update.getMessage().getDocument() == null) {
+        if (!update.getMessage().hasDocument()) {
             log.warn("Получено сообщение без документа");
             sendAnswer("Пожалуйста, отправьте файл в виде документа.", update.getMessage().getChatId());
             return;
@@ -155,9 +155,10 @@ public class MainServiceImpl implements MainService {
     }
 
     private void sendAnswer(String output, Long chatId) {
-        SendMessage sendMessage = new SendMessage();
-        sendMessage.setChatId(chatId);
-        sendMessage.setText(output);
+        SendMessage sendMessage = SendMessage.builder()
+                .chatId(chatId.toString())
+                .text(output)
+                .build();
         producerService.producerAnswer(sendMessage);
     }
 

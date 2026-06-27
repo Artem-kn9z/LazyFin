@@ -1,42 +1,37 @@
 package ru.chernjakov.controller;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.log4j.Log4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.telegram.telegrambots.bots.TelegramLongPollingBot;
+import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
+import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
+import org.telegram.telegrambots.longpolling.starter.SpringLongPollingBot;
+import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import org.telegram.telegrambots.meta.generics.TelegramClient;
 
 @Log4j
 @Component
-public class TelegramBot extends TelegramLongPollingBot {
+public class TelegramBot implements SpringLongPollingBot, LongPollingSingleThreadUpdateConsumer {
 
     @Value("${bot.name}")
     private String botName;
     @Value("${bot.token}")
     private String botToken;
-    private UpdateController updateController;
+    private final UpdateController updateController;
+    private TelegramClient telegramClient;
 
     public TelegramBot(UpdateController updateController) {
         this.updateController = updateController;
     }
 
     @PostConstruct
-    public void init(){
+    public void init() {
+        this.telegramClient = new OkHttpTelegramClient(botToken);
         updateController.registerBot(this);
-    }
-
-    @Override
-    public void onUpdateReceived(Update update) {
-        var originalMessage = update.getMessage();
-        updateController.processUpdate(update);
-    }
-
-    @Override
-    public String getBotUsername() {
-        return botName;
     }
 
     @Override
@@ -44,12 +39,22 @@ public class TelegramBot extends TelegramLongPollingBot {
         return botToken;
     }
 
+    @Override
+    public LongPollingUpdateConsumer getUpdatesConsumer() {
+        return this;
+    }
+
+    @Override
+    public void consume(Update update) {
+        updateController.processUpdate(update);
+    }
+
     public void sendAnswerMessage(SendMessage message) {
-        if(message != null) {
+        if (message != null) {
             try {
-                execute(message);
+                telegramClient.execute(message);
             } catch (TelegramApiException e) {
-                log.error(e);
+                log.error("Ошибка при отправке сообщения: ", e);
             }
         }
     }

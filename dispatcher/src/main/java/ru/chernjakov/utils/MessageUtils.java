@@ -6,11 +6,11 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 
 @Component
 public class MessageUtils {
-    public static SendMessage generateSendMessageWithText(Update update, String text) {
+    public SendMessage generateSendMessageWithText(Update update, String text) {
         var message = update.getMessage();
-        var sendMessage = new SendMessage();
-        sendMessage.setChatId(message.getChatId().toString());
-        sendMessage.setText(text);
-        return sendMessage;
+        return SendMessage.builder()
+                .chatId(message.getChatId().toString())
+                .text(text)
+                .build();
     }
 }

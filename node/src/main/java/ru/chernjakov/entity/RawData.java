@@ -1,12 +1,10 @@
 package ru.chernjakov.entity;
 
-import com.vladmihalcea.hibernate.type.json.JsonBinaryType;
 import lombok.*;
-import javax.persistence.*;
-import org.hibernate.annotations.Type;
-import org.hibernate.annotations.TypeDef;
+import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.telegram.telegrambots.meta.api.objects.Update;
-
 
 @Setter
 @Getter
@@ -16,13 +14,12 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 @AllArgsConstructor
 @Entity
 @Table(name = "raw_data")
-@TypeDef(name = "jsonb", typeClass = JsonBinaryType.class)
 public class RawData {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
 
-    @Type(type = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Update event;
 }
