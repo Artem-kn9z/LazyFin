@@ -51,6 +51,7 @@ public class FinanceOperationServiceImpl implements FinanceOperationService {
     @Override
     public BigDecimal getBalance(Long appUserId) {
         BigDecimal balance = BigDecimal.ZERO;
+        BigDecimal balance1 = financeOperationRepository.calculateBalanceByAppUserId(appUserId);
         for (FinanceOperation op : financeOperationRepository.findAllByAppUserIdOrderByCreatedAtDesc(appUserId)) {
             if (op.getType() == OperationType.INCOME) {
                 balance = balance.add(op.getAmount());
@@ -58,6 +59,6 @@ public class FinanceOperationServiceImpl implements FinanceOperationService {
                 balance = balance.subtract(op.getAmount());
             }
         }
-        return balance;
+        return balance1;
     }
 }

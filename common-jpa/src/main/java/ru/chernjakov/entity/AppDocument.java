@@ -1,8 +1,7 @@
 package ru.chernjakov.entity;
 
-import lombok.*;
-
 import jakarta.persistence.*;
+import lombok.*;
 
 @Getter
 @Setter
