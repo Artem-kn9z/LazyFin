@@ -14,11 +14,7 @@ import ru.chernjakov.entity.enums.OperationType;
 import ru.chernjakov.exceptions.UploadFileException;
 import ru.chernjakov.repository.AppUserRepository;
 import ru.chernjakov.repository.RawDataRepository;
-import ru.chernjakov.service.AppUserService;
-import ru.chernjakov.service.FileService;
-import ru.chernjakov.service.FinanceOperationService;
-import ru.chernjakov.service.MainService;
-import ru.chernjakov.service.ProducerService;
+import ru.chernjakov.service.*;
 import ru.chernjakov.service.enums.LinkType;
 import ru.chernjakov.service.enums.ServiceCommand;
 
@@ -56,7 +52,7 @@ public class MainServiceImpl implements MainService {
     public void processTextMessage(Update update) {
         saveRowData(update);
         var appUser = findOrSaveAppUser(update);
-        var userState =appUser.getState();
+        var userState = appUser.getState();
         var text = update.getMessage().getText();
         var output = "";
 
@@ -66,7 +62,7 @@ public class MainServiceImpl implements MainService {
         if (CANCEL.equals(serviceCommand)) {
             output = cancelProcess(appUser);
         } else if (BASIC_STATE.equals(userState)) {
-            output = processServiceCommand(appUser,text);
+            output = processServiceCommand(appUser, text);
             log.debug("You're cool man!");
         } else if (WAIT_FOR_EMAIL_STATE.equals(userState)) {
             output = appUserService.setEmail(appUser, text);
@@ -92,7 +88,7 @@ public class MainServiceImpl implements MainService {
         var appUser = findOrSaveAppUser(update);
         var chatId = update.getMessage().getChatId();
 
-        if(isNotAllowToSendContent(chatId,appUser)){
+        if (isNotAllowToSendContent(chatId, appUser)) {
             return;
         }
 
@@ -100,7 +96,7 @@ public class MainServiceImpl implements MainService {
             AppDocument doc = fileService.processDoc(update.getMessage());
             String link = fileService.generateLink(doc.getId(), LinkType.GET_DOC);
             var answer = "Документ успешно загружен! "
-                            + "Ссылка для скачивания: " + link;
+                    + "Ссылка для скачивания: " + link;
             sendAnswer(answer, chatId);
         } catch (UploadFileException ex) {
             log.error(ex);
@@ -110,13 +106,12 @@ public class MainServiceImpl implements MainService {
             log.error("Ошибка при обработке JSON", e);
             String error = "Произошла ошибка при обработке документа. Попробуйте позже.";
             sendAnswer(error, chatId);
-//            throw new RuntimeException(e);
         }
     }
 
     private boolean isNotAllowToSendContent(Long chatId, AppUser appUser) {
         var userState = appUser.getState();
-        if(!appUser.getIsActive()){
+        if (!appUser.getIsActive()) {
             var error = "Зарегистрируйтесь или активируйте свою учетную запись для загрузки контента.";
             sendAnswer(error, chatId);
             return true;
@@ -133,7 +128,7 @@ public class MainServiceImpl implements MainService {
         saveRowData(update);
         var appUser = findOrSaveAppUser(update);
         var chatId = update.getMessage().getChatId();
-        if(isNotAllowToSendContent(chatId,appUser)){
+        if (isNotAllowToSendContent(chatId, appUser)) {
             return;
         }
 
@@ -163,15 +158,17 @@ public class MainServiceImpl implements MainService {
     }
 
     private String processServiceCommand(AppUser appUser, String cmd) {
+        FinanceServiceImpl financeService = new FinanceServiceImpl(financeOperationService);
+        var financeReply1 = financeService.financeOperationMain(appUser, cmd);
         var financeReply = tryProcessFinanceShortcuts(appUser, cmd);
         if (financeReply != null) {
             return financeReply;
         }
 
         var serviceCommand = ServiceCommand.fromValue(cmd);
-        if(REGISTRATION.equals(serviceCommand)) {
+        if (REGISTRATION.equals(serviceCommand)) {
             return appUserService.registerUser(appUser);
-        } else if(HELP.equals(serviceCommand)) {
+        } else if (HELP.equals(serviceCommand)) {
             return help();
         } else if (START.equals(serviceCommand)) {
             return "Приветствую! Чтобы посмотреть список доступных команд введите /help";
@@ -180,10 +177,6 @@ public class MainServiceImpl implements MainService {
         }
     }
 
-    /**
-     * Same business rules as REST ({@code FinanceOperationService} from common-jpa).
-     * Keyboard labels match dispatcher {@code UpdateController} (Доход / Расход / Баланс).
-     */
     private String tryProcessFinanceShortcuts(AppUser appUser, String text) {
         if (text == null) {
             return null;
@@ -241,10 +234,10 @@ public class MainServiceImpl implements MainService {
         return "Команда отменена!";
     }
 
-    private AppUser findOrSaveAppUser(Update update){
+    private AppUser findOrSaveAppUser(Update update) {
         User telegramUser = update.getMessage().getFrom();
         var optional = appUserRepository.findByTelegramUserId(telegramUser.getId());
-        if(optional.isEmpty()){
+        if (optional.isEmpty()) {
             AppUser transientAppUser = AppUser.builder()
                     .telegramUserId(telegramUser.getId())
                     .username(telegramUser.getUserName())
