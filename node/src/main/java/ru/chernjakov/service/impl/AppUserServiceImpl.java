@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.api.objects.User;
 import ru.chernjakov.dto.MailParams;
 import ru.chernjakov.entity.AppUser;
 import ru.chernjakov.entity.enums.UserState;
@@ -14,6 +16,8 @@ import ru.chernjakov.utils.CryptoTool;
 
 import javax.mail.internet.AddressException;
 import javax.mail.internet.InternetAddress;
+
+import static ru.chernjakov.entity.enums.UserState.BASIC_STATE;
 
 @Log4j
 @Service
@@ -29,10 +33,28 @@ public class AppUserServiceImpl implements AppUserService {
     }
 
     @Override
+    public AppUser findOrSaveAppUser(Update update) {
+        User telegramUser = update.getMessage().getFrom();
+        var optional = appUserRepository.findByTelegramUserId(telegramUser.getId());
+        if (optional.isEmpty()) {
+            AppUser transientAppUser = AppUser.builder()
+                    .telegramUserId(telegramUser.getId())
+                    .username(telegramUser.getUserName())
+                    .firstName(telegramUser.getFirstName())
+                    .lastName(telegramUser.getLastName())
+                    .isActive(false)
+                    .state(BASIC_STATE)
+                    .build();
+            return appUserRepository.save(transientAppUser);
+        }
+        return optional.get();
+    }
+
+    @Override
     public String registerUser(AppUser appUser) {
         if (appUser.getIsActive()) {
             return "Вы уже зарегистрированы!";
-        } else if (appUser.getEmail() != null){
+        } else if (appUser.getEmail() != null) {
             return "Вам на почту было отправленно письмо."
                     + "перейдите по ссылке в письме для подтверждения регистрации.";
         }
@@ -57,7 +79,7 @@ public class AppUserServiceImpl implements AppUserService {
 
             var cryptoUserId = cryptoTool.hashOf(appUser.getId());
             var response = sendRequestToMailService(cryptoUserId, email);
-            if(response.getStatusCode() != HttpStatus.OK) {
+            if (response.getStatusCode() != HttpStatus.OK) {
                 var msg = String.format("Отправка эл. письма на почту %s не удалась.", email);
                 log.error(msg);
                 appUser.setEmail(null);
@@ -70,6 +92,24 @@ public class AppUserServiceImpl implements AppUserService {
             return "Этот email уже используется. Введите корректный email." +
                     "Для отмены команды введите /cancel";
         }
+    }
+
+    @Override
+    public String cancelProcess(AppUser appUser) {
+        appUser.setState(BASIC_STATE);
+        appUserRepository.save(appUser);
+        return "Команда отменена!";
+    }
+
+    @Override
+    public String checkContentAccess(AppUser appUser) {
+        if (!Boolean.TRUE.equals(appUser.getIsActive())) {
+            return "Зарегистрируйтесь или активируйте свою учетную запись для загрузки контента.";
+        }
+        if (!BASIC_STATE.equals(appUser.getState())) {
+            return "Отмените текущую команду с помощью /cancel для отправки файлов.";
+        }
+        return null;
     }
 
     private ResponseEntity<String> sendRequestToMailService(String cryptoUserId, String email) {

@@ -4,14 +4,8 @@ import lombok.extern.log4j.Log4j;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
-import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
-import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
-import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardRow;
 import ru.chernjakov.service.UpdateProducer;
 import ru.chernjakov.utils.MessageUtils;
-
-import java.util.ArrayList;
-import java.util.List;
 
 import static ru.chernjakov.model.RabbitQueue.*;
 
@@ -19,8 +13,8 @@ import static ru.chernjakov.model.RabbitQueue.*;
 @Log4j
 public class UpdateController {
     private TelegramBot telegramBot;
-    private MessageUtils messageUtils;
-    private UpdateProducer updateProducer;
+    private final MessageUtils messageUtils;
+    private final UpdateProducer updateProducer;
 
     public UpdateController(MessageUtils messageUtils, UpdateProducer updateProducer) {
         this.messageUtils = messageUtils;
@@ -51,55 +45,29 @@ public class UpdateController {
         } else if (message.hasDocument()) {
             processDocsMessage(update);
         } else if (message.hasPhoto()) {
-            proccesPhotoMessage(update);
+            processPhotoMessage(update);
         } else {
             setUnsupportedMessageTypeView(update);
         }
     }
 
     private void setUnsupportedMessageTypeView(Update update) {
-        var sendMessage = messageUtils.generateSendMessageWithText(update,
-                "Unsupported message type");
-        setView(sendMessage);
+        sendAnswer(messageUtils.generateSendMessageWithText(update, "Unsupported message type"));
     }
 
     private void setFileIsReceivedView(Update update) {
-        var sendMessage = messageUtils.generateSendMessageWithText(update,
-                "Файл получен! Обрабатывается...");
-        setView(sendMessage);
+        sendAnswer(messageUtils.generateSendMessageWithText(update, "Файл получен! Обрабатывается..."));
     }
 
-    public void setView(SendMessage sendMessage) {
-        List<InlineKeyboardRow> keyboard = new ArrayList<>();
-        InlineKeyboardMarkup keyboardMarkup = InlineKeyboardMarkup.builder()
-                .keyboard(keyboard)
-                .build();
-
-        InlineKeyboardButton incomeButton = new InlineKeyboardButton("Доход");
-        incomeButton.setCallbackData("INCOME");
-
-        InlineKeyboardButton expenseButton = new InlineKeyboardButton("Расход");
-        expenseButton.setCallbackData("EXPENSE");
-
-        InlineKeyboardRow row1 = new InlineKeyboardRow();
-        row1.add(incomeButton);
-        row1.add(expenseButton);
-        keyboard.add(row1);
-
-        InlineKeyboardButton balanceButton = new InlineKeyboardButton("Баланс");
-        balanceButton.setCallbackData("BALANCE");
-
-        InlineKeyboardRow row2 = new InlineKeyboardRow();
-        row2.add(balanceButton);
-        keyboard.add(row2);
-
-        keyboardMarkup.setKeyboard(keyboard);
-        sendMessage.setReplyMarkup(keyboardMarkup);
-
+    /**
+     * Отправляет уже собранный {@link SendMessage} в Telegram без изменения представления.
+     * Клавиатуры и разметка собираются в node.
+     */
+    public void sendAnswer(SendMessage sendMessage) {
         telegramBot.sendAnswerMessage(sendMessage);
     }
 
-    private void proccesPhotoMessage(Update update) {
+    private void processPhotoMessage(Update update) {
         updateProducer.produce(PHOTO_MESSAGE_UPDATE, update);
         setFileIsReceivedView(update);
     }
