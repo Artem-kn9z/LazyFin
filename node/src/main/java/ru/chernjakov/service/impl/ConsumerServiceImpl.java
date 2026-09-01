@@ -33,7 +33,6 @@ public class ConsumerServiceImpl implements ConsumerService {
             mainService.processDocMessage(update);
         } catch (Exception e) {
             log.error("Ошибка при обработке сообщения", e);
-            // можно отправить сообщение об ошибке пользователю или в лог
         }
     }
 
@@ -42,5 +41,12 @@ public class ConsumerServiceImpl implements ConsumerService {
     public void consumePhotoMessageUpdates(Update update) {
         log.debug("NODE: Photo message is received");
         mainService.processPhotoMessage(update);
+    }
+
+    @Override
+    @RabbitListener(queues = CALLBACK_MESSAGE_UPDATE)
+    public void consumeCallbackQueryUpdates(Update update) {
+        log.debug("NODE: Callback query is received");
+        mainService.processCallbackQuery(update);
     }
 }

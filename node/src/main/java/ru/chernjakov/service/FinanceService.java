@@ -1,13 +1,15 @@
 package ru.chernjakov.service;
 
+import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import ru.chernjakov.entity.AppUser;
 
 public interface FinanceService {
 
     /**
-     * Обрабатывает финансовое текстовое сообщение.
-     *
-     * @return текст ответа боту или {@code null}, если сообщение не про финансы
+     * @return готовый ответ или {@code null}, если сообщение не про финансы
      */
-    String handleText(AppUser appUser, String text);
+    SendMessage handleText(AppUser appUser, Long chatId, String text);
+
+    void handleCallback(AppUser appUser, CallbackQuery callbackQuery);
 }

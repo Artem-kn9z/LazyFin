@@ -34,7 +34,11 @@ public class AppUserServiceImpl implements AppUserService {
 
     @Override
     public AppUser findOrSaveAppUser(Update update) {
-        User telegramUser = update.getMessage().getFrom();
+        return findOrSaveAppUser(update.getMessage().getFrom());
+    }
+
+    @Override
+    public AppUser findOrSaveAppUser(User telegramUser) {
         var optional = appUserRepository.findByTelegramUserId(telegramUser.getId());
         if (optional.isEmpty()) {
             AppUser transientAppUser = AppUser.builder()

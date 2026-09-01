@@ -1,10 +1,13 @@
 package ru.chernjakov.service;
 
 import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.api.objects.User;
 import ru.chernjakov.entity.AppUser;
 
 public interface AppUserService {
     AppUser findOrSaveAppUser(Update update);
+
+    AppUser findOrSaveAppUser(User telegramUser);
 
     String registerUser(AppUser appUser);
 

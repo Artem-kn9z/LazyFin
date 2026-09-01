@@ -3,6 +3,7 @@ package ru.chernjakov.controller;
 import lombok.extern.log4j.Log4j;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import ru.chernjakov.service.UpdateProducer;
 import ru.chernjakov.utils.MessageUtils;
@@ -28,6 +29,11 @@ public class UpdateController {
     public void processUpdate(Update update) {
         if (update == null) {
             log.error("Received update is null");
+            return;
+        }
+
+        if (update.hasCallbackQuery()) {
+            processCallbackQuery(update);
             return;
         }
 
@@ -65,6 +71,18 @@ public class UpdateController {
      */
     public void sendAnswer(SendMessage sendMessage) {
         telegramBot.sendAnswerMessage(sendMessage);
+    }
+
+    public void editAnswer(EditMessageText editMessageText) {
+        telegramBot.editAnswerMessage(editMessageText);
+    }
+
+    private void processCallbackQuery(Update update) {
+        var callbackQuery = update.getCallbackQuery();
+        if (callbackQuery != null) {
+            telegramBot.answerCallbackQuery(callbackQuery.getId());
+        }
+        updateProducer.produce(CALLBACK_MESSAGE_UPDATE, update);
     }
 
     private void processPhotoMessage(Update update) {

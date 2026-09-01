@@ -9,6 +9,7 @@ import ru.chernjakov.service.FinanceOperationService;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class FinanceOperationServiceImpl implements FinanceOperationService {
@@ -50,15 +51,34 @@ public class FinanceOperationServiceImpl implements FinanceOperationService {
 
     @Override
     public BigDecimal getBalance(Long appUserId) {
-        BigDecimal balance = BigDecimal.ZERO;
-        BigDecimal balance1 = financeOperationRepository.calculateBalanceByAppUserId(appUserId);
-        for (FinanceOperation op : financeOperationRepository.findAllByAppUserIdOrderByCreatedAtDesc(appUserId)) {
-            if (op.getType() == OperationType.INCOME) {
-                balance = balance.add(op.getAmount());
-            } else {
-                balance = balance.subtract(op.getAmount());
-            }
+        return financeOperationRepository.calculateBalanceByAppUserId(appUserId);
+    }
+
+    @Override
+    public Optional<FinanceOperation> findByIdForUser(Long operationId, Long appUserId) {
+        return financeOperationRepository.findById(operationId)
+                .filter(op -> op.getAppUser() != null && appUserId.equals(op.getAppUser().getId()));
+    }
+
+    @Override
+    public boolean updateCategory(Long operationId, Long appUserId, String category) {
+        var optional = findByIdForUser(operationId, appUserId);
+        if (optional.isEmpty()) {
+            return false;
         }
-        return balance1;
+        var operation = optional.get();
+        operation.setCategory(category);
+        financeOperationRepository.save(operation);
+        return true;
+    }
+
+    @Override
+    public boolean deleteOperation(Long operationId, Long appUserId) {
+        var optional = findByIdForUser(operationId, appUserId);
+        if (optional.isEmpty()) {
+            return false;
+        }
+        financeOperationRepository.delete(optional.get());
+        return true;
     }
 }

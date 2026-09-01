@@ -3,9 +3,11 @@ package ru.chernjakov.service.impl;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import ru.chernjakov.service.ProducerService;
 
 import static ru.chernjakov.model.RabbitQueue.ANSWER_MESSAGE;
+import static ru.chernjakov.model.RabbitQueue.EDIT_MESSAGE;
 
 @Service
 public class ProducerServiceImpl implements ProducerService {
@@ -18,5 +20,10 @@ public class ProducerServiceImpl implements ProducerService {
     @Override
     public void producerAnswer(SendMessage sendMessage) {
         rabbitTemplate.convertAndSend(ANSWER_MESSAGE, sendMessage);
+    }
+
+    @Override
+    public void producerEdit(EditMessageText editMessageText) {
+        rabbitTemplate.convertAndSend(EDIT_MESSAGE, editMessageText);
     }
 }

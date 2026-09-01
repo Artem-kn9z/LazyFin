@@ -3,6 +3,7 @@ package ru.chernjakov.service.impl;
 import lombok.extern.log4j.Log4j;
 import org.json.JSONException;
 import org.springframework.stereotype.Service;
+import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import ru.chernjakov.entity.AppDocument;
 import ru.chernjakov.entity.AppPhoto;
@@ -70,13 +71,25 @@ public class MainServiceImpl implements MainService {
         }
 
         if (BASIC_STATE.equals(userState)) {
-            sendAnswer(processBasicState(appUser, text), chatId);
+            processBasicState(appUser, chatId, text);
         } else if (WAIT_FOR_EMAIL_STATE.equals(userState)) {
             sendAnswer(appUserService.setEmail(appUser, text), chatId);
         } else {
             log.error("Unknown user state: " + userState);
             sendAnswer("Неизвестная ошибка! Введите /cancel и попробуйте снова!", chatId);
         }
+    }
+
+    @Override
+    public void processCallbackQuery(Update update) {
+        saveRawData(update);
+        var callbackQuery = update.getCallbackQuery();
+        if (callbackQuery == null || callbackQuery.getFrom() == null) {
+            log.warn("Callback without user");
+            return;
+        }
+        var appUser = appUserService.findOrSaveAppUser(callbackQuery.getFrom());
+        financeService.handleCallback(appUser, callbackQuery);
     }
 
     @Override
@@ -131,39 +144,45 @@ public class MainServiceImpl implements MainService {
         }
     }
 
-    private String processBasicState(AppUser appUser, String text) {
-        var menuReply = handleMainMenuButton(appUser, text);
+    private void processBasicState(AppUser appUser, Long chatId, String text) {
+        var menuReply = handleMainMenuButton(appUser, chatId, text);
         if (menuReply != null) {
-            return menuReply;
+            producerService.producerAnswer(menuReply);
+            return;
         }
 
-        var financeReply = financeService.handleText(appUser, text);
+        var financeReply = financeService.handleText(appUser, chatId, text);
         if (financeReply != null) {
-            return financeReply;
+            producerService.producerAnswer(financeReply);
+            return;
         }
 
         var serviceCommand = ServiceCommand.fromValue(text);
         if (REGISTRATION.equals(serviceCommand)) {
-            return appUserService.registerUser(appUser);
+            sendAnswer(appUserService.registerUser(appUser), chatId);
+            return;
         }
         if (HELP.equals(serviceCommand)) {
-            return help();
+            sendAnswer(help(), chatId);
+            return;
         }
-        return "Неизвестная команда! Чтобы посмотреть список доступных команд введите /help";
+        sendAnswer("Неизвестная команда! Чтобы посмотреть список доступных команд введите /help", chatId);
     }
 
-    private String handleMainMenuButton(AppUser appUser, String text) {
+    private SendMessage handleMainMenuButton(AppUser appUser, Long chatId, String text) {
         if (MainMenuButtons.BALANCE_AND_REPORT.equals(text)) {
-            return financeService.handleText(appUser, "Баланс");
+            return financeService.handleText(appUser, chatId, "Баланс");
         }
         if (MainMenuButtons.QUICK_OPERATION.equals(text)) {
-            return "Быстрая операция: напишите, например, «Доход 1500» или «Расход 300 молоко».";
+            return botViewFactory.textMessage(chatId,
+                    "Быстрая операция: напишите, например, «Доход 1500» или «Расход 300 молоко».");
         }
         if (MainMenuButtons.CATEGORIES.equals(text)) {
-            return "Раздел «Категории» пока в разработке.";
+            return botViewFactory.textMessage(chatId, "Раздел «Категории» пока в разработке.");
         }
         if (MainMenuButtons.SETTINGS.equals(text)) {
-            return "Раздел «Настройки» пока в разработке. Доступно: /registration, /help, /cancel.";
+            return botViewFactory.textMessage(chatId,
+                    "Раздел «Настройки» пока в разработке. Доступно: /registration, /help, /cancel.");
         }
         return null;
     }
